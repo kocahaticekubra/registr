@@ -1,0 +1,10 @@
+.DS_Store
+.env*
+!.env.example
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+/docs/*.docx
+/data/*.pending.json

@@ -1,0 +1,32 @@
+{
+  "run": {
+    "model": "qwen3-4b-instruct-2507-q4",
+    "promptVersion": "evidence-v2",
+    "results": [
+      {
+        "caseId": "RA-01",
+        "source": "Madde 4. Üst hakkı 184 ada, 6 parsel üzerinde Ayşe Kaya lehine kurulmuştur. Üst hakkı üçüncü kişilere devredilemez. Tescil tarihi 01.12.2020, yevmiye numarası 2020/4719'dur.",
+        "classification": "transferOnly",
+        "quote": "Üst hakkı üçüncü kişilere devredilemez."
+      },
+      {
+        "caseId": "RA-02",
+        "source": "Madde 4. Üst hakkı 184 ada, 6 parsel üzerinde Ayşe Kaya lehine kurulmuştur. Üst hakkı münhasıran Ayşe Kaya lehine olup mirasçılarına intikal etmez. Tescil tarihi 01.12.2020, yevmiye numarası 2020/4719'dur.",
+        "classification": "explicitExclusion",
+        "quote": "Üst hakkı münhasıran Ayşe Kaya lehine olup mirasçılarına intikal etmez."
+      },
+      {
+        "caseId": "RA-03",
+        "source": "Madde 4. Üst hakkı 184 ada, 6 parsel üzerinde Ayşe Kaya lehine kurulmuştur. Üst hakkı, hak sahibinin şahsi ihtiyaçlarının karşılanması amacıyla kurulmuştur. Tescil tarihi 01.12.2020, yevmiye numarası 2020/4719'dur.",
+        "classification": "purposeOnly",
+        "quote": "Üst hakkı, hak sahibinin şahsi ihtiyaçlarının karşılanması amacıyla kurulmuştur."
+      },
+      {
+        "caseId": "RA-12",
+        "source": "Kamulaştırma bedelinin tespiti ve taşınmazın idare adına tescili istemine ilişkin mahkeme belgesi 07.08.2026 tarihinde tapu idaresine ibraz edilmiştir.",
+        "classification": "qualifyingDocument",
+        "quote": "kamulaştırma bedelinin tespiti ve taşınmazın idare adına tescili istemine ilişkin mahkeme belgesi"
+      }
+    ]
+  }
+}
