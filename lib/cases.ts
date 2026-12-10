@@ -1,221 +1,193 @@
-import { text, type Evidence, type Outcome, type RegistryCase, type SuccessionClause } from "./registry";
+import { text, type Evidence, type Outcome, type Person, type RegistryCase, type SuccessionClause, type Translation } from "./registry";
 
-const ayse = { id: "P-016", name: "Ayşe Kaya" };
-const mehmet = { id: "P-028", name: "Mehmet Yılmaz" };
-const entitlementEvent: Evidence = {
-  id: "EVENT-041",
-  kind: "event",
-  title: text("Civil register extract", "Nüfus kayıt örneği"),
-  original: "P-016 numaralı Ayşe Kaya'nın ölüm tarihi 15.06.2026 olarak nüfus kütüğüne işlenmiştir.",
-  translation: "The civil register records 15 June 2026 as the date of death of Ayşe Kaya (P-016).",
-};
-const rightOfBuilding = text("Right of superficies", "Üst hakkı");
+function person(id: string, en: string, tr: string): Person {
+  return { id, name: text(en, tr) };
+}
+
+const selin = person("P-011", "Sarah Paul", "Selin Yüce");
+const bora = person("P-027", "Oliver Reed", "Bora Keskin");
+const elif = person("P-033", "Julia Bennett", "Elif Sarı");
+const ayse = person("P-041", "Alice Taylor", "Ayşe Kaya");
+const melis = person("P-083", "Emily Foster", "Melis Koç");
+const cem = person("P-094", "Henry Scott", "Cem Tan");
+const coOwner = text("Liam Cooper", "Ali Toprak");
+const rightOfBuilding = text("Building right", "Üst hakkı");
 const usufruct = text("Usufruct", "İntifa hakkı");
 const preEmption = text("Pre-emption annotation", "Önalım şerhi");
 const expropriation = text("Expropriation annotation", "Kamulaştırma şerhi");
 
-const superficiesFacts = {
-  type: rightOfBuilding,
-  parcel: "184 / 6",
-  journal: "2020/4719",
-  registeredOn: "2020-12-01",
-  holders: [ayse],
-  owner: "Deniz Arslan",
-};
+const longDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+const englishDate = (day: string) => longDate.format(new Date(day + "T00:00:00Z"));
+const turkishDate = (day: string) => day.split("-").reverse().join(".");
 
-function superficiesCase(
-  id: string, title: RegistryCase["title"], clause: SuccessionClause, quote: string, english: string,
-  compareWith?: string,
-): RegistryCase {
+function civilRegister(id: string, person: Person, day: string): Evidence {
   return {
-    ...superficiesFacts,
-    id,
-    title,
-    compareWith,
-    evidence: [{
-      id: "DEED-184",
-      kind: "deed",
-      title: text("Official deed · Article 4", "Resmî senet · Madde 4"),
-      original: `Madde 4. Üst hakkı 184 ada, 6 parsel üzerinde Ayşe Kaya lehine kurulmuştur. ${quote} Tescil tarihi 01.12.2020, yevmiye numarası 2020/4719'dur.`,
-      translation: `Article 4. The right of superficies is established in favour of Ayşe Kaya on block 184, parcel 6. ${english} It was registered on 1 December 2020 under journal number 2020/4719.`,
-      quote,
-    }, entitlementEvent],
-    checks: [{ rule: "death", right: "building", events: [{ personId: ayse.id, on: "2026-06-15" }], clause }],
+    id, kind: "event",
+    availableOn: day,
+    title: text("Civil register extract", "Nüfus kayıt örneği"),
+    original: `Nüfus sicilinde ${person.name.tr} (${person.id}) için kayıtlı ölüm tarihi ${turkishDate(day)}.`,
+    translation: `The civil register records ${englishDate(day)} as the date of death of ${person.name.en} (${person.id}).`,
   };
 }
 
-const termFacts = {
-  type: usufruct,
-  parcel: "125 / 8",
-  journal: "2020/1182",
-  registeredOn: "2020-12-01",
-  holders: [ayse],
-  owner: mehmet.name,
-};
-const ownershipFacts = {
-  type: preEmption,
-  parcel: "92 / 14",
-  journal: "2021/2298",
-  registeredOn: "2021-05-10",
-  holders: [ayse],
-};
-
-const specialFacts = {
-  type: expropriation,
-  parcel: "231 / 5",
-  journal: "2026/1567",
-  registeredOn: "2026-03-31",
-  holders: [{ id: "A-002", name: "Maviova Belediyesi" }],
-  owner: "Emre Akın",
-};
+function superficiesCase(
+  facts: Pick<RegistryCase, "id" | "parcel" | "journal" | "registeredOn" | "owner">,
+  holder: Person, deathOn: string, article: number, clause: SuccessionClause, quote: Translation,
+): RegistryCase {
+  const [block, parcel] = facts.parcel.split(" / ");
+  return {
+    ...facts, type: rightOfBuilding, holders: [holder],
+    evidence: [{
+      id: `DEED-${block}`,
+      kind: "deed",
+      title: text(`Official deed · Article ${article}`, `Resmî senet · Madde ${article}`),
+      original: `Madde ${article}. Üst hakkı ${block} ada, ${parcel} parsel üzerinde ${holder.name.tr} lehine kurulmuştur. ${quote.tr} Tescil tarihi ${turkishDate(facts.registeredOn)}, yevmiye numarası ${facts.journal}.`,
+      translation: `Article ${article}. ${holder.name.en} holds a building right over block ${block}, parcel ${parcel}. ${quote.en} Registration date: ${englishDate(facts.registeredOn)}. Journal number: ${facts.journal}.`,
+      quote,
+    }, civilRegister(`EVENT-${block}`, holder, deathOn)],
+    checks: [{ rule: "death", right: "building", events: [{ personId: holder.id, on: deathOn }], clause }],
+  };
+}
 
 export const cases: RegistryCase[] = [
   superficiesCase(
-    "RA-01", text("Restriction on transfer", "Devir yasağı"), "transfer-restriction",
-    "Üst hakkı üçüncü kişilere devredilemez.", "The right of superficies may not be transferred to third parties.", "RA-02",
+    { id: "RA-01", parcel: "184 / 6", journal: "2021/4719", registeredOn: "2021-02-11", owner: text("Daniel Brooks", "Efe Erdem") },
+    selin, "2026-02-18", 4, "transfer-restriction",
+    text("The building right may not be transferred to third parties.", "Üst hakkı üçüncü kişilere devredilemez."),
   ),
   superficiesCase(
-    "RA-02", text("Express exclusion of heirs", "Mirasçılara intikal açıkça yasak"), "excludes-heirs",
-    "Üst hakkı münhasıran Ayşe Kaya lehine olup mirasçılarına intikal etmez.",
-    "The right of superficies is exclusively in favour of Ayşe Kaya and does not pass to her heirs.", "RA-01",
+    { id: "RA-02", parcel: "217 / 13", journal: "2019/2864", registeredOn: "2019-07-23", owner: text("Emma Hayes", "Derya Sönmez") },
+    bora, "2026-04-09", 6, "excludes-heirs",
+    text(`The building right is personal to ${bora.name.en} and does not pass to his heirs.`,
+      `Üst hakkı münhasıran ${bora.name.tr} lehine olup mirasçılarına intikal etmez.`),
   ),
   superficiesCase(
-    "RA-03", text("Personal use clause", "Şahsi ihtiyaç hükmü"), "personal-purpose",
-    "Üst hakkı, hak sahibinin şahsi ihtiyaçlarının karşılanması amacıyla kurulmuştur.",
-    "The right of superficies is established to meet the holder's personal needs.",
+    { id: "RA-03", parcel: "306 / 2", journal: "2022/7325", registeredOn: "2022-05-16", owner: text("Noah Collins", "Onur Aksoy") },
+    elif, "2026-07-28", 3, "personal-purpose",
+    text("The building right is granted for the holder’s personal use.",
+      "Üst hakkı, hak sahibinin şahsi ihtiyaçlarının karşılanması amacıyla kurulmuştur."),
   ),
   {
-    ...termFacts,
-    id: "RA-04",
-    title: text("Joint usufruct", "Birlikte intifa"),
-    parcel: "128 / 3",
-    journal: "2020/1291",
-    holders: [ayse, mehmet],
-    owner: "Ece Demir",
-    evidence: [entitlementEvent, {
+    id: "RA-04", type: usufruct, parcel: "128 / 3", journal: "2020/1291", registeredOn: "2020-10-05",
+    holders: [ayse], owner: text("Grace Morgan", "Ece Demir"),
+    evidence: [civilRegister("EVENT-128", ayse, "2026-06-15"), {
       id: "TITLE-128", kind: "registry", title: text("Registry extract", "Tapu kayıt örneği"),
-      original: "128 ada, 3 parsel üzerinde Ayşe Kaya ve Mehmet Yılmaz lehine intifa hakkı tescil edilmiştir.",
-      translation: "A usufruct is registered over block 128, parcel 3, in favour of Ayşe Kaya and Mehmet Yılmaz.",
+      original: `128 ada, 3 parsel üzerinde ${ayse.name.tr} lehine intifa hakkı tescil edilmiştir.`,
+      translation: `${ayse.name.en} is the registered holder of a usufruct over block 128, parcel 3.`,
     }],
     checks: [{ rule: "death", right: "usufruct", events: [{ personId: ayse.id, on: "2026-06-15" }] }],
   },
   {
-    ...termFacts,
-    id: "RA-05",
-    title: text("Expired fixed-term usufruct", "Süresi dolan intifa"),
+    id: "RA-05", type: usufruct, parcel: "411 / 9", journal: "2020/2847", registeredOn: "2020-03-12",
+    holders: [person("P-053", "Claire Evans", "Zeynep Uslu")], owner: text("Jack Miller", "Murat Acar"),
     evidence: [{
-      id: "DEED-125", kind: "deed", title: text("Official deed · Term", "Resmî senet · Süre"),
-      original: "İntifa hakkı 01.12.2020 tarihli tescilden itibaren beş yıl süreyle kurulmuştur.",
-      translation: "The usufruct is established for five years beginning on registration on 1 December 2020.",
+      id: "TITLE-411", kind: "registry", title: text("Registry extract · Term", "Tapu kayıt örneği · Süre"),
+      original: "Zeynep Uslu lehine 12.03.2020 tarihinde tescil edilen intifa hakkının süresi beş yıldır.",
+      translation: "Claire Evans holds a registered usufruct for five years from 12 March 2020.",
+    }, {
+      id: "DEED-411", kind: "deed", title: text("Official deed · Term", "Resmî senet · Süre"),
+      original: "İntifa hakkı 12.03.2020 tarihli tescilden itibaren beş yıl süreyle kurulmuştur.",
+      translation: "The usufruct is established for five years beginning on registration on 12 March 2020.",
     }],
     checks: [{ rule: "term", term: { monthsFromRegistration: 60 }, termEvidence: "verified" }],
   },
   {
-    ...termFacts,
-    id: "RA-06",
-    title: text("Usufruct within term", "Süresi devam eden intifa"),
-    journal: "2020/1183",
+    id: "RA-06", type: usufruct, parcel: "509 / 7", journal: "2023/6178", registeredOn: "2023-01-19",
+    holders: [person("P-065", "James Wilson", "Can Kılıç")], owner: text("Helen Clarke", "Nermin Şen"),
     evidence: [{
-      id: "DEED-126", kind: "deed", title: text("Official deed · Term", "Resmî senet · Süre"),
-      original: "İntifa hakkı 01.12.2030 tarihine kadar geçerli olmak üzere kurulmuştur.",
-      translation: "The usufruct is established to remain in effect through 1 December 2030.",
+      id: "TITLE-509", kind: "registry", title: text("Registry extract · Term", "Tapu kayıt örneği · Süre"),
+      original: "Can Kılıç lehine kayıtlı intifa hakkının son günü 24.09.2030 olarak gösterilmiştir.",
+      translation: "The register lists 24 September 2030 as the last day of James Wilson’s usufruct.",
+    }, {
+      id: "DEED-509", kind: "deed", title: text("Official deed · Term", "Resmî senet · Süre"),
+      original: "İntifa hakkı 24.09.2030 tarihine kadar geçerli olmak üzere kurulmuştur.",
+      translation: "The usufruct is established to remain in effect through 24 September 2030.",
     }],
-    checks: [{ rule: "term", term: { endsOn: "2030-12-01" }, termEvidence: "verified" }],
+    checks: [{ rule: "term", term: { endsOn: "2030-09-24" }, termEvidence: "verified" }],
   },
   {
-    ...termFacts,
-    id: "RA-07",
-    title: text("Term in private agreement only", "Süre yalnızca borçlandırıcı işlemde"),
-    journal: "2020/1184",
-    evidence: [
-      {
-        id: "AGREEMENT-128", kind: "deed", title: text("Private agreement", "Borçlandırıcı sözleşme"),
-        original: "Taraflar intifa hakkının beş yıllık bir süre için tesis edilmesi konusunda anlaşmıştır.",
-        translation: "The parties agreed to establish the usufruct for five years.",
-      },
-      {
-        id: "DEED-128", kind: "deed", title: text("Official deed", "Resmî senet"),
-        original: "İntifa hakkı Ayşe Kaya lehine tesis edilmiş ve tescil edilmiştir.",
-        translation: "The usufruct was established and registered in favour of Ayşe Kaya.",
-      },
-    ],
+    id: "RA-07", type: usufruct, parcel: "614 / 4", journal: "2021/3952", registeredOn: "2021-11-08",
+    holders: [person("P-073", "Sophie Parker", "Aslı Güner")], owner: text("Robert West", "Kerem Öztürk"),
+    evidence: [{
+      id: "AGREEMENT-614", kind: "deed", title: text("Private agreement", "Borçlandırıcı sözleşme"),
+      original: "Taraflar intifa hakkının beş yıllık bir süre için tesis edilmesi konusunda anlaşmıştır.",
+      translation: "The parties agreed to establish the usufruct for five years.",
+    }, {
+      id: "DEED-614", kind: "deed", title: text("Official deed", "Resmî senet"),
+      original: "İntifa hakkı Aslı Güner lehine tesis edilmiş ve tescil edilmiştir.",
+      translation: "The usufruct was granted and registered to Sophie Parker.",
+    }],
     checks: [{ rule: "term", termEvidence: "conflicting" }],
   },
   {
-    ...ownershipFacts,
-    id: "RA-08",
-    title: text("Beneficiary becomes sole owner", "Şerh lehtarı tek malik"),
-    owner: ayse.name,
+    id: "RA-08", type: preEmption, parcel: "92 / 14", journal: "2021/2298", registeredOn: "2021-05-10",
+    holders: [melis], owner: melis.name,
     evidence: [{
-      id: "TITLE-092A", kind: "registry", title: text("Ownership history", "Mülkiyet geçmişi"),
-      original: "20.09.2025 tarihinde mülkiyetin tamamı Ayşe Kaya (P-016) adına tescil edilmiştir. Önalım şerhinin lehtarı P-016'dır.",
-      translation: "On 20 September 2025, full ownership was registered to Ayşe Kaya (P-016). P-016 is the beneficiary of the pre-emption annotation.",
+      id: "TITLE-092", kind: "registry", title: text("Ownership history", "Mülkiyet geçmişi"),
+      availableOn: "2025-09-20",
+      original: `20.09.2025 tarihinde mülkiyetin tamamı ${melis.name.tr} (${melis.id}) adına tescil edilmiştir. Önalım şerhinin lehtarı ${melis.id} numaralı kişidir.`,
+      translation: `On 20 September 2025, ${melis.name.en} (${melis.id}) became the registered sole owner. She is also the beneficiary of the pre-emption annotation.`,
     }],
-    checks: [{ rule: "ownership", acquisitionOn: "2025-09-20", title: { form: "sole", ownerIds: [ayse.id] } }],
-    compareWith: "RA-09",
+    checks: [{ rule: "ownership", acquisitionOn: "2025-09-20", title: { form: "sole", ownerIds: [melis.id] } }],
   },
   {
-    ...ownershipFacts,
-    id: "RA-09",
-    title: text("Beneficiary acquires half share", "Şerh lehtarı yarı payı ediniyor"),
-    owner: "Ayşe Kaya (½) · Ali Yıldız (½)",
+    id: "RA-09", type: preEmption, parcel: "756 / 11", journal: "2022/8093", registeredOn: "2022-08-17",
+    holders: [cem], owner: text(`${cem.name.en} (½) · ${coOwner.en} (½)`, `${cem.name.tr} (½) · ${coOwner.tr} (½)`),
     evidence: [{
-      id: "TITLE-092B", kind: "registry", title: text("Ownership history", "Mülkiyet geçmişi"),
-      original: "20.09.2025 tarihinde Ayşe Kaya (P-016) adına 1/2 pay tescil edilmiştir. Kalan 1/2 pay Ali Yıldız'a aittir.",
-      translation: "On 20 September 2025, a ½ share was registered to Ayşe Kaya (P-016). Ali Yıldız holds the other ½ share.",
+      id: "TITLE-756", kind: "registry", title: text("Ownership history", "Mülkiyet geçmişi"),
+      availableOn: "2026-01-27",
+      original: `27.01.2026 tarihinde ${cem.name.tr} (${cem.id}) adına 1/2 pay tescil edilmiştir. Kalan 1/2 pay ${coOwner.tr} adına kayıtlıdır.`,
+      translation: `On 27 January 2026, ${cem.name.en} (${cem.id}) became the registered owner of a half share. ${coOwner.en} owns the other half.`,
     }],
-    checks: [{ rule: "ownership", acquisitionOn: "2025-09-20", title: { form: "co-owned", ownerIds: [ayse.id, "P-051"] } }],
-    compareWith: "RA-08",
+    checks: [{ rule: "ownership", acquisitionOn: "2026-01-27", title: { form: "co-owned", ownerIds: [cem.id, "P-095"], beneficiaryShare: "1/2" } }],
   },
   {
-    ...specialFacts,
-    id: "RA-10",
-    title: text("Verified absence of timely filing", "Süresinde ibraz edilmediği doğrulandı"),
+    id: "RA-10", type: expropriation, parcel: "231 / 5", journal: "2026/1567", registeredOn: "2026-03-31",
+    holders: [person("A-102", "Brookfield Municipality", "Maviova Belediyesi")], owner: text("Adam Wright", "Emre Akın"),
     evidence: [{
-      id: "LOG-231A", kind: "filing", title: text("Complete filing log", "Tam ibraz kaydı"),
+      id: "LOG-231", kind: "filing", title: text("Complete filing log", "Tam ibraz kaydı"),
+      availableOn: "2026-09-30",
       original: "31.03.2026–30.09.2026 dönemi için ibraz kayıtları eksiksizdir. Kanunun 7 nci maddesinde aranan mahkeme belgesine ilişkin ibraz kaydı bulunmamaktadır.",
       translation: "The filing log is complete from 31 March to 30 September 2026. It contains no filing for the court document required by Article 7.",
     }],
     checks: [{ rule: "expropriation", filingLog: "verified", checkedThrough: "2026-09-30", qualifyingFilings: [] }],
-    compareWith: "RA-11",
   },
   {
-    ...specialFacts,
-    id: "RA-11",
-    title: text("Filing log unavailable", "İbraz kayıtlarına erişilemiyor"),
+    id: "RA-11", type: expropriation, parcel: "842 / 16", journal: "2026/2415", registeredOn: "2026-02-20",
+    holders: [person("A-117", "Cedarfield Municipality", "Yelkovan Belediyesi")], owner: text("Laura Green", "Nil Duman"),
     evidence: [{
-      id: "LOG-231B", kind: "filing", title: text("Filing log access report", "İbraz kaydı erişim raporu"),
-      original: "Sicil birimi ibraz geçmişine erişememiştir. Süresinde belge ibraz edilip edilmediği doğrulanamamıştır.",
-      translation: "The registry team could not access the filing history. Timely submission could not be verified.",
+      id: "LOG-842", kind: "filing", title: text("Filing log access report", "İbraz kaydı erişim raporu"),
+      original: "Sicil birimi 842 ada, 16 parsele ait ibraz geçmişine erişememiştir. Süresinde belge ibraz edilip edilmediği doğrulanamamıştır.",
+      translation: "The registry team could not access the filing history for block 842, parcel 16. Timely submission could not be verified.",
     }],
     checks: [{ rule: "expropriation", filingLog: "unavailable", qualifyingFilings: [] }],
-    compareWith: "RA-10",
   },
   {
-    ...specialFacts,
-    id: "RA-12",
-    title: text("Qualifying document filed in time", "Aranan belge süresinde ibraz edildi"),
+    id: "RA-12", type: expropriation, parcel: "934 / 21", journal: "2026/5528", registeredOn: "2026-05-14",
+    holders: [person("A-128", "Hillcrest Municipality", "Gökpınar Belediyesi")], owner: text("Peter Hall", "Ozan Ekin"),
     evidence: [{
-      id: "LOG-231C", kind: "filing", title: text("Court document & filing receipt", "Mahkeme belgesi ve ibraz kaydı"),
-      original: "Kamulaştırma bedelinin tespiti ve taşınmazın idare adına tescili istemine ilişkin mahkeme belgesi 07.08.2026 tarihinde tapu idaresine ibraz edilmiştir.",
-      translation: "The court document concerning determination of compensation and registration in the authority’s name was submitted to the registry on 7 August 2026.",
-      quote: "Kamulaştırma bedelinin tespiti ve taşınmazın idare adına tescili istemine ilişkin mahkeme belgesi",
+      id: "LOG-934", kind: "filing", title: text("Court document & filing receipt", "Mahkeme belgesi ve ibraz kaydı"),
+      availableOn: "2026-10-06",
+      original: "934 ada, 21 parsele ilişkin kamulaştırma bedelinin tespiti ve taşınmazın idare adına tescili istemine ilişkin mahkeme belgesi 06.10.2026 tarihinde tapu idaresine ibraz edilmiştir.",
+      translation: "The registry received the court document on compensation and registration in the authority’s name for block 934, parcel 21, on 6 October 2026.",
+      quote: text("court document on compensation and registration in the authority’s name",
+        "kamulaştırma bedelinin tespiti ve taşınmazın idare adına tescili istemine ilişkin mahkeme belgesi"),
     }],
-    checks: [{ rule: "expropriation", filingLog: "verified", checkedThrough: "2026-09-30", qualifyingFilings: ["2026-08-07"] }],
+    checks: [{ rule: "expropriation", filingLog: "verified", checkedThrough: "2026-11-14", qualifyingFilings: ["2026-10-06"] }],
   },
 ];
 
 type ExpectedFinding = { outcome: Outcome; targetId?: string };
 export const expectedFindings: Record<string, ExpectedFinding[]> = {
-  "RA-01": [{ outcome: "review", targetId: ayse.id }],
-  "RA-02": [{ outcome: "cancellation", targetId: ayse.id }],
-  "RA-03": [{ outcome: "none", targetId: ayse.id }],
-  "RA-04": [{ outcome: "cancellation", targetId: ayse.id }, { outcome: "review", targetId: mehmet.id }],
+  "RA-01": [{ outcome: "review", targetId: selin.id }],
+  "RA-02": [{ outcome: "cancellation", targetId: bora.id }],
+  "RA-03": [{ outcome: "none", targetId: elif.id }],
+  "RA-04": [{ outcome: "cancellation", targetId: ayse.id }],
   "RA-05": [{ outcome: "cancellation" }],
   "RA-06": [{ outcome: "none" }],
   "RA-07": [{ outcome: "review" }],
-  "RA-08": [{ outcome: "cancellation", targetId: ayse.id }],
-  "RA-09": [{ outcome: "none", targetId: ayse.id }],
+  "RA-08": [{ outcome: "cancellation", targetId: melis.id }],
+  "RA-09": [{ outcome: "none", targetId: cem.id }],
   "RA-10": [{ outcome: "cancellation" }],
   "RA-11": [{ outcome: "review" }],
   "RA-12": [{ outcome: "none" }],

@@ -1,8 +1,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { cases } from "../lib/cases";
+import { findingSummary } from "../lib/copy";
+import { getAIResults, reviewTasks } from "../lib/document-review";
 import { evaluateFixtures } from "../lib/evaluation";
-import { addCalendarMonths, evaluateCase, REVIEW_DATE, validReviewDate, type RegistryCase } from "../lib/registry";
+import { addCalendarMonths, evaluateCase, registryEvents, REVIEW_DATE, validReviewDate, type RegistryCase } from "../lib/registry";
 
 function getCase(id: string): RegistryCase {
   const item = cases.find((entry) => entry.id === id);
@@ -17,22 +19,41 @@ test("all reference cases match their expected outcomes and scopes", () => {
   }
 });
 
-test("joint usufruct produces individual findings for Ayşe and Mehmet", () => {
+test("case files use distinct people, dates, record numbers and evidence", () => {
+  for (const language of ["en", "tr"] as const) {
+    const values = cases.flatMap((item) => [...new Set([
+      item.id, item.parcel, item.journal, item.registeredOn,
+      ...item.owner[language].split(" · ").map((name) => name.replace(/ \(½\)$/, "")),
+      ...item.holders.flatMap(({ name, id }) => [name[language], id]),
+      ...item.evidence.map(({ id }) => id),
+      ...registryEvents(item).map(({ on }) => on),
+    ])]);
+    assert.equal(new Set(values).size, values.length);
+  }
+});
+
+test("the sole usufruct holder’s death produces a single cancellation alert", () => {
   const item = getCase("RA-04");
-  const findings = evaluateCase(item, REVIEW_DATE);
-  assert.deepEqual(findings.map(({ outcome, target }) => [outcome, target?.name]), [
-    ["cancellation", "Ayşe Kaya"],
-    ["review", "Mehmet Yılmaz"],
-  ]);
+  const [finding, ...others] = evaluateCase(item, REVIEW_DATE);
+  assert.equal(item.holders.length, 1);
+  assert.equal(finding.outcome, "cancellation");
+  assert.deepEqual(finding.target?.name, { en: "Alice Taylor", tr: "Ayşe Kaya" });
+  assert.deepEqual(others, []);
+  assert.deepEqual(finding.event, registryEvents(item)[0]);
   assert.equal(evaluateCase(item, "2026-06-14")[0].reason, "noDeathEvent");
 });
 
-test("a verified term stays active on its recorded final day", () => {
+test("the verified term expiry event triggers cancellation after its recorded final day", () => {
   const item = getCase("RA-05");
-  assert.equal(evaluateCase(item, "2020-11-30")[0].reason, "notRegistered");
-  assert.equal(evaluateCase(item, "2025-12-01")[0].outcome, "none");
-  assert.equal(evaluateCase(item, "2025-12-02")[0].outcome, "cancellation");
-  assert.equal(evaluateCase(getCase("RA-06"), "2030-12-02")[0].outcome, "cancellation");
+  const [event] = registryEvents(item);
+  assert.deepEqual(event, { type: "term-ended", on: "2025-03-13", lastDay: "2025-03-12" });
+  assert.equal(evaluateCase(item, "2020-03-11")[0].reason, "notRegistered");
+  assert.equal(evaluateCase(item, "2025-03-12")[0].outcome, "none");
+  const [finding] = evaluateCase(item, "2025-03-13");
+  assert.equal(finding.outcome, "cancellation");
+  assert.deepEqual(finding.event, event);
+  assert.equal(evaluateCase(getCase("RA-06"), "2030-09-25")[0].outcome, "cancellation");
+  assert.deepEqual(registryEvents(getCase("RA-07")), []);
 });
 
 test("a verified complete filing history is necessary once the deadline passes", () => {
@@ -41,7 +62,9 @@ test("a verified complete filing history is necessary once the deadline passes",
   assert.equal(evaluateCase(getCase("RA-10"), "2026-09-30")[0].outcome, "none");
   assert.equal(evaluateCase(getCase("RA-10"), "2026-10-01")[0].outcome, "cancellation");
   assert.equal(evaluateCase(getCase("RA-11"), "2026-10-01")[0].outcome, "review");
-  assert.equal(evaluateCase(getCase("RA-12"), "2026-10-01")[0].outcome, "none");
+  const [timely] = evaluateCase(getCase("RA-12"), "2026-11-15");
+  assert.equal(timely.outcome, "none");
+  assert.equal(timely.reason, "timelyFiling");
 });
 
 test("a different sole owner and a matching beneficiary who owns only a share give no alert", () => {
@@ -51,7 +74,21 @@ test("a different sole owner and a matching beneficiary who owns only a share gi
     checks: [{ rule: "ownership", acquisitionOn: "2025-09-20", title: { form: "sole", ownerIds: ["P-051"] } }],
   };
   assert.equal(evaluateCase(differentOwner, REVIEW_DATE)[0].reason, "soleOwnerDiffers");
-  assert.equal(evaluateCase(getCase("RA-09"), REVIEW_DATE)[0].reason, "sharedOwnership");
+  const shared = getCase("RA-09");
+  const [finding] = evaluateCase(shared, REVIEW_DATE);
+  assert.equal(finding.outcome, "none");
+  assert.equal(finding.reason, "sharedOwnership");
+  assert.match(findingSummary(finding, shared.type, "en"), /Henry Scott.*1\/2 share.*27 January 2026.*no alert was issued/);
+  assert.match(findingSummary(finding, shared.type, "tr"), /Cem Tan.*27 Ocak 2026.*1\/2 payını edindi.*bildirim oluşmadı/);
+});
+
+test("both document views highlight a clause and the recordings bind to the retained source", () => {
+  assert.equal(getAIResults().length, reviewTasks.length);
+  for (const { evidence } of reviewTasks) {
+    assert.ok(evidence.quote);
+    assert.ok(evidence.original.includes(evidence.quote.tr));
+    assert.ok(evidence.translation.includes(evidence.quote.en));
+  }
 });
 
 test("review dates reject non-calendar values", () => {

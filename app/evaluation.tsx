@@ -1,8 +1,9 @@
 import { ArrowUpRight, Check, CircleAlert } from "lucide-react";
+import { formatDate } from "../lib/copy";
 import { classifications, documentRun, getAIResults, reviewTasks } from "../lib/document-review";
 import { evaluateFixtures } from "../lib/evaluation";
 import { REVIEW_DATE, type Language, type Outcome } from "../lib/registry";
-import { Badge, formatDate } from "./ui";
+import { Badge } from "./ui";
 
 export function Evaluation({ language, openCase }: { language: Language; openCase: (id: string) => void }) {
   const tr = language === "tr";
@@ -48,10 +49,10 @@ export function Evaluation({ language, openCase }: { language: Language; openCas
         </tr></thead>
         <tbody>{fixtures.map(({ item, expected, findings, matches }) => <tr key={item.id}>
           <th scope="row"><button type="button" className="table-link" onClick={() => openCase(item.id)}>
-            <span><small>{item.id}</small>{item.title[language]}</span><ArrowUpRight size={14} aria-hidden />
+            <span><small>{item.id}</small>{item.type[language]}</span><ArrowUpRight size={14} aria-hidden />
           </button></th>
-          <td>{statusList(expected.map(({ outcome, targetId }) => ({ outcome, name: item.holders.find(({ id }) => id === targetId)?.name })))}</td>
-          <td>{statusList(findings.map(({ outcome, target }) => ({ outcome, name: target?.name })))}</td>
+          <td>{statusList(expected.map(({ outcome, targetId }) => ({ outcome, name: item.holders.find(({ id }) => id === targetId)?.name[language] })))}</td>
+          <td>{statusList(findings.map(({ outcome, target }) => ({ outcome, name: target?.name[language] })))}</td>
           <td className={matches ? "match" : "mismatch"}>{matches ? <Check size={15} aria-hidden /> : <CircleAlert size={15} aria-hidden />}
             {matches ? (tr ? "Evet" : "Yes") : (tr ? "Hayır" : "No")}</td>
         </tr>)}</tbody>
@@ -69,7 +70,7 @@ export function Evaluation({ language, openCase }: { language: Language; openCas
           <th scope="col">{tr ? "Model sınıfı" : "Model label"}</th><th scope="col">{tr ? "Alıntı kontrolü" : "Quote check"}</th></tr></thead>
         <tbody>{ai.map(({ item, expected, result, labelMatches, quoteMatches, quoteInSource }) => <tr key={item.id}>
           <th scope="row"><button type="button" className="table-link" onClick={() => openCase(item.id)}>
-            <span><small>{item.id}</small>{item.title[language]}</span><ArrowUpRight size={14} aria-hidden />
+            <span><small>{item.id}</small>{item.type[language]}</span><ArrowUpRight size={14} aria-hidden />
           </button></th>
           <td>{classifications[expected][language]}</td>
           <td className={labelMatches ? "match" : "mismatch"}>{classifications[result.classification][language]}</td>

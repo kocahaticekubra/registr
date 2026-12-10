@@ -2,18 +2,19 @@
 
 import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight,
-  ClipboardCheck, Columns2, FileText, Globe2, LayoutList, ListFilter, ScanLine, Search, X,
+  ClipboardCheck, FileText, Globe2, LayoutList, ListFilter, ScanLine, Search,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { cases } from "../lib/cases";
-import { outcomes, reasons, rules } from "../lib/copy";
+import { eventLabels, findingSummary, formatDate, outcomes } from "../lib/copy";
 import { classifications, documentRun, getRecordedResult, reviewTasks } from "../lib/document-review";
+import { legalBasis } from "../lib/legal-basis";
 import {
-  caseOutcome, evaluateCase, MAX_REVIEW_DATE, MIN_REVIEW_DATE, REVIEW_DATE, validReviewDate,
+  caseOutcome, evaluateCase, MAX_REVIEW_DATE, MIN_REVIEW_DATE, registryEvents, REVIEW_DATE, validReviewDate,
   type Evidence, type Finding, type Language, type RegistryCase,
 } from "../lib/registry";
 import { Evaluation } from "./evaluation";
-import { Badge, formatDate, outcomeIcons } from "./ui";
+import { Badge, outcomeIcons } from "./ui";
 
 const filterKeys = ["all", "review", "cancellation", "none"] as const;
 type Filter = (typeof filterKeys)[number];
@@ -28,10 +29,10 @@ function searchable(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
 }
 
-function QuotedText({ original, quote }: { original: string; quote?: string }) {
-  const index = quote ? original.indexOf(quote) : -1;
-  if (!quote || index < 0) return original;
-  return <>{original.slice(0, index)}<mark>{quote}</mark>{original.slice(index + quote.length)}</>;
+function QuotedText({ content, quote }: { content: string; quote?: string }) {
+  const index = quote ? content.indexOf(quote) : -1;
+  if (!quote || index < 0) return content;
+  return <>{content.slice(0, index)}<mark>{quote}</mark>{content.slice(index + quote.length)}</>;
 }
 
 function EvidenceCard({ item, evidence, language, expanded }: {
@@ -50,19 +51,17 @@ function EvidenceCard({ item, evidence, language, expanded }: {
       <ChevronDown className="evidence-chevron" size={16} aria-hidden />
     </summary>
     <div className="evidence-body">
-      <span className="micro-label">{tr ? "Türkçe özgün metin" : "Turkish original"}</span>
-      <blockquote lang="tr"><QuotedText original={evidence.original} quote={evidence.quote} /></blockquote>
-      {!tr && <p className="translation"><span className="micro-label">English translation</span>{evidence.translation}</p>}
+      <blockquote><QuotedText content={tr ? evidence.original : evidence.translation} quote={evidence.quote?.[language]} /></blockquote>
       {model && <div className={`model-note${labelMismatch ? " model-note-mismatch" : ""}`}>
         <span className="model-note-title"><ScanLine size={15} aria-hidden />{tr ? "Kaydedilmiş model çıktısı" : "Recorded model output"}</span>
         <strong>{classifications[model.classification][language]}</strong>
         {labelMismatch && <p className="model-review-flag">
           {tr ? "Model sınıfı referans değerlendirmeden farklı." : "The model label differs from the reference assessment."}
         </p>}
-        {verifiedQuote && verifiedQuote === evidence.quote
-          ? <p>{tr ? "Alıntı, işaretlenen kaynak cümlesiyle eşleşiyor." : "The quotation matches the highlighted source wording."}</p>
+        {verifiedQuote && verifiedQuote === evidence.quote?.tr
+          ? <p>{tr ? "Alıntı, işaretlenen kaynak cümlesiyle eşleşiyor." : "The model identified the highlighted clause."}</p>
           : verifiedQuote
-            ? <q lang="tr">{verifiedQuote}</q>
+            ? tr ? <q>{verifiedQuote}</q> : <p>The model’s quotation was verified against the source.</p>
             : <p>{tr ? "Model alıntısı kaynak metinde doğrulanamadı." : "The model’s quotation could not be verified in the source."}</p>}
         <small>{documentRun?.model} · {tr ? "Belge inceleme desteği" : "Document review support"}</small>
       </div>}
@@ -70,87 +69,94 @@ function EvidenceCard({ item, evidence, language, expanded }: {
   </details>;
 }
 
-function Findings({ findings, language }: { findings: Finding[]; language: Language }) {
-  const tr = language === "tr";
+function Findings({ findings, entryType, language }: { findings: Finding[]; entryType: RegistryCase["type"]; language: Language }) {
   return <div className="findings">
     {findings.map((finding) => <div className={`finding finding-${finding.outcome}`}
       key={`${finding.rule}-${finding.reason}-${finding.target?.id ?? "entry"}`}>
-      <Badge outcome={finding.outcome} language={language} />
-      {finding.target && <strong className="finding-person">{finding.target.name}</strong>}
-      <p>{reasons[finding.reason][language]}</p>
-      {finding.date && <time className="finding-date" dateTime={finding.date}>
-        <CalendarDays size={13} aria-hidden />{formatDate(finding.date, language)}
-      </time>}
+      <div className="finding-heading">
+        <Badge outcome={finding.outcome} language={language} />
+        {findings.length > 1 && finding.target && <strong className="finding-person">{finding.target.name[language]}</strong>}
+      </div>
+      <p>{findingSummary(finding, entryType, language)}</p>
     </div>)}
-    {findings.length > 1 && findings.every(({ target }) => target) && <p className="scope-note">
-      {tr ? "Her bildirim, yanında adı yazan hak sahibine ilişkindir." : "Each alert applies to the holder named in that finding."}
-    </p>}
   </div>;
+}
+
+function Events({ item, findings, date, language }: {
+  item: RegistryCase; findings: Finding[]; date: string; language: Language;
+}) {
+  const tr = language === "tr";
+  const events = date < item.registeredOn ? [] : registryEvents(item).filter((event) => event.on <= date || "lastDay" in event);
+
+  return <section className="case-section case-events" aria-labelledby="events-heading">
+    <h3 id="events-heading" className="detail-section-title"><CalendarDays size={17} aria-hidden />{tr ? "Olaylar" : "Events"}</h3>
+    {events.length === 0 ? <p className="no-events">
+      {tr ? "Bu inceleme tarihi itibarıyla doğrulanmış tetikleyici olay bulunmuyor."
+        : "No verified triggering event as of the review date."}
+    </p> : <ul className="events-list">{events.map((event) => {
+      const occurred = event.on <= date;
+      const triggered = findings.some(({ event: source, outcome }) => outcome !== "none" &&
+        source?.type === event.type && source.on === event.on &&
+        (!("person" in event) || ("person" in source && source.person.id === event.person.id)));
+      return <li key={`${event.type}-${event.on}-${"person" in event ? event.person.id : "entry"}`}
+        data-event-state={triggered ? "triggered" : occurred ? "recorded" : "scheduled"}>
+        <div>
+          <strong>{eventLabels[event.type][language]}</strong>
+          {"person" in event && <span>{event.person.name[language]}</span>}
+          {"lastDay" in event && <span>{tr ? "Son gün" : "Last day"} · <time dateTime={event.lastDay}>{formatDate(event.lastDay, language)}</time></span>}
+        </div>
+        <div className="event-status">
+          <time dateTime={event.on}>{formatDate(event.on, language)}</time>
+          <small>{triggered ? (tr ? "Bildirimi tetikledi" : "Triggered an alert") : occurred
+            ? (tr ? "Gerçekleşti" : "Occurred") : (tr ? "Bekleniyor" : "Scheduled")}</small>
+        </div>
+      </li>;
+    })}</ul>}
+  </section>;
 }
 
 function CaseDetail({ item, findings, date, language }: {
   item: RegistryCase; findings: Finding[]; date: string; language: Language;
 }) {
-  const [comparing, setComparing] = useState(false);
   const tr = language === "tr";
-  const comparison = cases.find((entry) => entry.id === item.compareWith);
-  const appliedRules = [...new Set(item.checks.map(({ rule }) => rule))];
+  const sources = item.checks.map(legalBasis);
+  const provisions = new Map(sources.flatMap(({ provisions }) =>
+    provisions.map((provision) => [provision.citation.tr, provision] as const),
+  ));
+  const documents = item.evidence.filter(({ availableOn }) => !availableOn || availableOn <= date);
   const fields = [
     [tr ? "Ada / parsel" : "Block / parcel", item.parcel],
     [tr ? "Tescil / yevmiye" : "Filed / journal no.", `${formatDate(item.registeredOn, language)} · ${item.journal}`],
-    [tr ? "Hak sahibi / lehtar" : "Holder / beneficiary", item.holders.map(({ name }) => name).join(" · ")],
-    [tr ? "Senaryodaki malik" : "Scenario owner", item.owner],
+    [tr ? "Hak sahibi / lehtar" : "Holder / beneficiary", item.holders.map(({ name }) => name[language]).join(" · ")],
+    [tr ? "Senaryodaki malik" : "Scenario owner", item.owner[language]],
   ];
 
   return <article className="case-detail" aria-labelledby="case-title">
     <div className="case-detail-heading">
-      <div><div className="case-reference"><span>{item.id}</span><span>{item.type[language]}</span></div>
-        <h2 id="case-title">{item.title[language]}</h2>
-      </div>
-      {comparison && <button type="button" className="secondary-button compare-button"
-        aria-pressed={comparing} onClick={() => setComparing(!comparing)}>
-        {comparing ? <X size={16} aria-hidden /> : <Columns2 size={16} aria-hidden />}
-        {comparing ? (tr ? "Karşılaştırmayı kapat" : "Close comparison") : (tr ? "Benzer vakayla karşılaştır" : "Compare related case")}
-      </button>}
+      <span className="case-reference">{item.id}</span>
+      <h2 id="case-title">{item.type[language]}</h2>
     </div>
-    {comparing && comparison && <section className="comparison" aria-label={tr ? "Vaka karşılaştırması" : "Case comparison"}>
-      {[item, comparison].map((entry) => <section key={entry.id} className="comparison-case">
-        <span className="micro-label">{entry.id}</span>
-        <h3>{entry.title[language]}</h3>
-        <p className="comparison-source" lang={entry.evidence[0].quote || tr ? "tr" : "en"}>
-          {entry.evidence[0].quote ?? (tr ? entry.evidence[0].original : entry.evidence[0].translation)}
-        </p>
-        <Findings findings={evaluateCase(entry, date)} language={language} />
-      </section>)}
-    </section>}
-    <dl className="registry-fields">{fields.map(([label, value]) =>
-      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>,
-    )}</dl>
-    <div className="detail-columns">
-      <section className="result-column" aria-labelledby="result-heading">
-        <h3 id="result-heading" className="detail-section-title"><ClipboardCheck size={17} aria-hidden />{tr ? "İnceleme sonucu" : "Review finding"}</h3>
-        <Findings findings={findings} language={language} />
-        <section className="rule-block" aria-labelledby="rule-heading">
-          <h4 id="rule-heading" className="detail-section-title"><BookOpen size={16} aria-hidden />{tr ? "Hukuki dayanak" : "Legal basis"}</h4>
-          {appliedRules.map((ruleKey) => {
-            const rule = rules[ruleKey];
-            const usufructDeath = item.checks.some((check) => check.rule === "death" && check.right === "usufruct") &&
-              ruleKey === "death";
-            return <div className="rule-source" key={ruleKey}>
-              <strong>{rule.title[language]}</strong>
-              <a href={rule.url} target="_blank" rel="noreferrer">{usufructDeath
-                ? (tr ? "TMK m. 796–797" : "Civil Code arts. 796–797") : rule.basis[language]}<ArrowUpRight size={13} aria-hidden /></a>
-              <p>{usufructDeath
-                ? (tr ? "Bildirimler, doğrulanan ölüm kaydı ve sicildeki hak sahipleri üzerinden kişi bazında üretilir."
-                  : "Findings are scoped to individual holders using the verified death event and registry entry.")
-                : rule.note[language]}</p>
-            </div>;
-          })}
-        </section>
+    <div className="case-body">
+      <Events item={item} findings={findings} date={date} language={language} />
+      <section className="case-section" aria-labelledby="result-heading">
+        <h3 id="result-heading" className="detail-section-title"><ClipboardCheck size={17} aria-hidden />{tr ? "İnceleme sonucu" : "Review result"}</h3>
+        <Findings findings={findings} entryType={item.type} language={language} />
       </section>
-      <section className="evidence-column" aria-labelledby="evidence-heading">
+      <section className="case-section" aria-labelledby="rule-heading">
+        <h3 id="rule-heading" className="detail-section-title"><BookOpen size={17} aria-hidden />{tr ? "Hukuki dayanak" : "Legal basis"}</h3>
+        {[...provisions].map(([key, { citation, wording, url }]) => <div className="rule-source" key={key}>
+          <h4>{citation[language]}</h4>
+          <blockquote>{wording[language]}</blockquote>
+          <a href={url} target="_blank" rel="noreferrer">{tr ? "Resmî kaynak" : "Official source"}<ArrowUpRight size={13} aria-hidden /></a>
+        </div>)}
+        {sources.flatMap(({ note }) => note ? [<p className="rule-note" key={note.tr}>{note[language]}</p>] : [])}
+      </section>
+      <section className="case-section" aria-labelledby="evidence-heading">
         <h3 id="evidence-heading" className="detail-section-title"><FileText size={17} aria-hidden />{tr ? "Dayanak belgeler" : "Supporting evidence"}</h3>
-        {item.evidence.map((evidence, index) =>
+        <dl className="registry-fields">{fields.map(([label, value]) =>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>,
+        )}</dl>
+        {documents.map((evidence, index) =>
           <EvidenceCard key={evidence.id} item={item} evidence={evidence} language={language} expanded={index === 0} />,
         )}
       </section>
@@ -178,10 +184,11 @@ export function Workbench() {
     return { item, findings, outcome: caseOutcome(findings) };
   });
   const normalizedQuery = searchable(query.trim());
-  const visible = entries.filter(({ item, outcome, findings }) =>
+  const visible = entries.filter(({ item, findings }) =>
     (filter === "all" || findings.some((finding) => finding.outcome === filter)) &&
-    searchable([item.id, item.title[language], item.type[language], item.parcel, item.owner,
-      outcomes[outcome][language], ...item.holders.map(({ name }) => name)].join(" ")).includes(normalizedQuery),
+    searchable([item.id, item.type[language], item.parcel, item.journal, item.owner[language],
+      ...findings.map(({ outcome }) => outcomes[outcome][language]), ...item.holders.map(({ name }) => name[language])]
+      .join(" ")).includes(normalizedQuery),
   );
   const selected = visible.find(({ item }) => item.id === selectedId) ?? visible[0];
   const counts = {
@@ -224,8 +231,8 @@ export function Workbench() {
         </nav>
         <div className="language" role="group" aria-label={tr ? "Dil" : "Language"}>
           <Globe2 size={15} aria-hidden />
-          <button type="button" lang="en" aria-label="English" aria-pressed={!tr} onClick={() => setLanguage("en")}>EN</button>
-          <button type="button" lang="tr" aria-label="Türkçe" aria-pressed={tr} onClick={() => setLanguage("tr")}>TR</button>
+          <button type="button" aria-label={tr ? "İngilizce" : "English"} aria-pressed={!tr} onClick={() => setLanguage("en")}>EN</button>
+          <button type="button" aria-label={tr ? "Türkçe" : "Turkish"} aria-pressed={tr} onClick={() => setLanguage("tr")}>TR</button>
         </div>
       </div>
     </header>
@@ -233,7 +240,7 @@ export function Workbench() {
       {view === "workbench" ? <>
         <div className="hero">
           <div>
-            <p className="eyebrow"><span />{tr ? "Türkiye · Kurgusal sicil" : "Türkiye · Simulated registry"}</p>
+            <p className="eyebrow"><span />{tr ? "Türkiye · Kurgusal sicil" : "Turkey · Simulated registry"}</p>
             <h1>{tr ? "Tapu sicili incelemesi" : "Land registry review"}</h1>
             <p className="hero-description">{tr ? "Hukuki değerini yitirmiş olabilecek kayıtları tara ve dayanaklarını incele."
               : "Screen registry entries for potential loss of legal effect and inspect the evidence behind each finding."}</p>
@@ -241,7 +248,7 @@ export function Workbench() {
           <form className="review-controls" onSubmit={runReview}>
             <label htmlFor="review-date" className="micro-label">{tr ? "İnceleme tarihi" : "Review as of"}</label>
             <div>
-              <input id="review-date" type="date" required min={MIN_REVIEW_DATE} max={MAX_REVIEW_DATE}
+              <input id="review-date" type="date" lang={language} required min={MIN_REVIEW_DATE} max={MAX_REVIEW_DATE}
                 value={draftDate} onChange={(event) => setDraftDate(event.target.value)} />
               <button type="submit" className="primary-button">{tr ? "Taramayı çalıştır" : "Run review"}<ArrowRight size={17} aria-hidden /></button>
             </div>
@@ -249,7 +256,6 @@ export function Workbench() {
         </div>
         <div className="snapshot-caption">
           <span><CalendarDays size={15} aria-hidden /><time dateTime={date}>{formatDate(date, language)}</time></span>
-          <span>{tr ? "Bir vaka birden fazla bildirim içerebilir." : "A case can contain more than one alert."}</span>
         </div>
         <div className="stats" aria-label={tr ? "Sonuca göre filtrele" : "Filter by outcome"}>
           {filterKeys.map((key) => {
@@ -274,15 +280,13 @@ export function Workbench() {
                   value={query} onChange={(event) => setQuery(event.target.value)} />
               </label>
             </div>
-            <ul>{visible.map(({ item, outcome, findings }) => <li key={item.id}>
+            <ul>{visible.map(({ item, findings }) => <li key={item.id}>
               <button type="button" className="case-row" aria-current={item.id === selected?.item.id ? "true" : undefined}
                 onClick={() => setSelectedId(item.id)}>
-                <span className="case-row-content">
-                  <span className="case-row-meta">{item.id} <span>·</span> {item.type[language]}</span>
-                  <strong>{item.title[language]}</strong>
-                  <span className="case-row-state"><span className={`dot dot-${outcome}`} />{findings.length > 1
-                    ? (tr ? `${findings.length} bulgu` : `${findings.length} findings`) : outcomes[outcome][language]}</span>
-                </span>
+                <strong className="case-number">{item.id}</strong>
+                <span className="case-statuses">{[...new Set(findings.map(({ outcome }) => outcome))].map((outcome) =>
+                  <Badge key={outcome} outcome={outcome} language={language} />,
+                )}</span>
                 <ChevronRight size={15} aria-hidden />
               </button>
             </li>)}</ul>

@@ -25,7 +25,7 @@ export const reviewTasks = Object.entries(rubric).map(([caseId, expected]) => {
   const item = cases.find((entry) => entry.id === caseId);
   const evidence = item?.evidence.find((document) => document.quote);
   if (!item || !evidence?.quote) throw new Error(`Missing document review fixture for ${caseId}`);
-  return { item, evidence, expected, expectedQuote: evidence.quote };
+  return { item, evidence, expected, expectedQuote: evidence.quote.tr };
 });
 
 export function getRecordedResult(caseId: string, evidence: Evidence) {

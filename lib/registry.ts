@@ -6,17 +6,25 @@ export type Outcome = "cancellation" | "review" | "none";
 export type Rule = "term" | "death" | "ownership" | "expropriation";
 export type EvidenceKind = "deed" | "registry" | "event" | "filing";
 
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: Translation };
 export type Evidence = {
   id: string;
   title: Translation;
   kind: EvidenceKind;
   original: string;
   translation: string;
-  quote?: string;
+  quote?: Translation;
+  availableOn?: string;
 };
 
 export type SuccessionClause = "excludes-heirs" | "transfer-restriction" | "personal-purpose";
+type DeathEventType = "death" | "absence-declaration" | "death-declaration";
+
+export type RegistryEvent =
+  | { type: DeathEventType; on: string; person: Person }
+  | { type: "term-ended" | "filing-window-ended"; on: string; lastDay: string }
+  | { type: "ownership-change"; on: string; beneficiaryShare?: string }
+  | { type: "qualifying-filing"; on: string };
 
 export type Check =
   | { rule: "term"; termEvidence: "conflicting" }
@@ -24,13 +32,13 @@ export type Check =
   | {
       rule: "death";
       right: "usufruct" | "building";
-      events: { personId: string; on: string; type?: "death" | "absence-declaration" | "death-declaration" }[];
+      events: { personId: string; on: string; type?: DeathEventType }[];
       clause?: SuccessionClause;
     }
   | {
       rule: "ownership";
       acquisitionOn: string;
-      title: { form: "sole" | "co-owned" | "joint"; ownerIds: string[] } | null;
+      title: { form: "sole" | "co-owned" | "joint"; ownerIds: string[]; beneficiaryShare?: string } | null;
     }
   | {
       rule: "expropriation";
@@ -41,16 +49,14 @@ export type Check =
 
 export type RegistryCase = {
   id: string;
-  title: Translation;
   type: Translation;
   parcel: string;
   journal: string;
   registeredOn: string;
   holders: Person[];
-  owner: string;
+  owner: Translation;
   evidence: Evidence[];
   checks: Check[];
-  compareWith?: string;
 };
 
 export type Reason =
@@ -65,7 +71,7 @@ export type Finding = {
   outcome: Outcome;
   reason: Reason;
   target?: Person;
-  date?: string;
+  event?: RegistryEvent;
 };
 
 export const REVIEW_DATE = "2026-12-08";
@@ -85,31 +91,72 @@ export function addCalendarMonths(value: string, months: number) {
     .toISOString().slice(0, 10);
 }
 
+function dayAfter(value: string) {
+  const date = new Date(value + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function getTermEvent(item: RegistryCase, check: Extract<Check, { rule: "term"; termEvidence: "verified" }>) {
+  const lastDay = "endsOn" in check.term
+    ? check.term.endsOn
+    : addCalendarMonths(item.registeredOn, check.term.monthsFromRegistration);
+  return { type: "term-ended" as const, on: dayAfter(lastDay), lastDay };
+}
+
+function getDeathEvents(item: RegistryCase, check: Extract<Check, { rule: "death" }>) {
+  return check.events.flatMap(({ personId, on, type = "death" }) => {
+    const person = item.holders.find(({ id }) => id === personId);
+    return person ? [{ type, on, person }] : [];
+  });
+}
+
+function getFilingEvents(item: RegistryCase, check: Extract<Check, { rule: "expropriation" }>) {
+  if (check.filingLog !== "verified") return [];
+  return check.qualifyingFilings.filter((on) => on >= item.registeredOn).map((on) => ({ type: "qualifying-filing" as const, on }));
+}
+
+function getFilingDeadline(item: RegistryCase) {
+  const lastDay = addCalendarMonths(item.registeredOn, 6);
+  return { type: "filing-window-ended" as const, lastDay, on: dayAfter(lastDay) };
+}
+
+function getOwnershipEvent(check: Extract<Check, { rule: "ownership" }>) {
+  return { type: "ownership-change" as const, on: check.acquisitionOn, beneficiaryShare: check.title?.beneficiaryShare };
+}
+
+export function registryEvents(item: RegistryCase): RegistryEvent[] {
+  return item.checks.flatMap((check): RegistryEvent[] => {
+    switch (check.rule) {
+      case "term": return check.termEvidence === "verified" ? [getTermEvent(item, check)] : [];
+      case "death": return getDeathEvents(item, check);
+      case "ownership": return [getOwnershipEvent(check)];
+      case "expropriation": return [getFilingDeadline(item), ...getFilingEvents(item, check)];
+    }
+  }).sort((first, second) => first.on.localeCompare(second.on));
+}
+
 function evaluateCheck(item: RegistryCase, check: Check, asOf: string): Finding[] {
-  const finding = (outcome: Outcome, reason: Reason, details: Pick<Finding, "date" | "target"> = {}): Finding =>
+  const finding = (outcome: Outcome, reason: Reason, details: Pick<Finding, "event" | "target"> = {}): Finding =>
     ({ rule: check.rule, outcome, reason, ...details });
 
-  if (asOf < item.registeredOn) return [finding("none", "notRegistered", { date: item.registeredOn })];
+  if (asOf < item.registeredOn) return [finding("none", "notRegistered")];
 
   switch (check.rule) {
     case "term": {
       if (check.termEvidence === "conflicting") return [finding("review", "termConflict")];
-      const expiresOn = "endsOn" in check.term
-        ? check.term.endsOn
-        : addCalendarMonths(item.registeredOn, check.term.monthsFromRegistration);
-      return [asOf > expiresOn
-        ? finding("cancellation", "termEnded", { date: expiresOn })
-        : finding("none", "termPending", { date: expiresOn })];
+      const event = getTermEvent(item, check);
+      return [asOf >= event.on ? finding("cancellation", "termEnded", { event }) : finding("none", "termPending", { event })];
     }
     case "death": {
-      const events = check.events.filter((event) => event.on <= asOf);
-      const eventFor = (holder: Person) => events.find((event) => event.personId === holder.id);
+      const events = getDeathEvents(item, check).filter((event) => event.on <= asOf);
+      const eventFor = (holder: Person) => events.find(({ person }) => person.id === holder.id);
       if (!item.holders.some(eventFor)) return [finding("none", "noDeathEvent")];
 
       return item.holders.map((holder) => {
         const event = eventFor(holder);
-        if (!event) return finding("review", "remainingHolder", { target: holder });
-        const details = { target: holder, date: event.on };
+        if (!event) return finding("review", "remainingHolder", { target: holder, event: events[0] });
+        const details = { target: holder, event };
         if (check.right === "usufruct") return finding("cancellation", "holderDeath", details);
         switch (check.clause) {
           case "excludes-heirs": return finding("cancellation", "inheritanceExcluded", details);
@@ -121,25 +168,26 @@ function evaluateCheck(item: RegistryCase, check: Check, asOf: string): Finding[
     }
     case "ownership": {
       const target = item.holders[0];
-      if (asOf < check.acquisitionOn) return [finding("none", "ownershipPending", { date: check.acquisitionOn })];
+      if (asOf < check.acquisitionOn) return [finding("none", "ownershipPending")];
       if (!check.title || !target || check.title.ownerIds.length === 0 ||
         (check.title.form === "sole" && check.title.ownerIds.length !== 1)) return [finding("review", "titleMissing")];
-      if (check.title.form !== "sole") return [finding("none", "sharedOwnership", { target })];
+      const event = getOwnershipEvent(check);
+      if (check.title.form !== "sole") return [finding("none", "sharedOwnership", { target, event })];
       return [check.title.ownerIds[0] === target.id
-        ? finding("cancellation", "soleOwnerMatches", { target, date: check.acquisitionOn })
+        ? finding("cancellation", "soleOwnerMatches", { target, event })
         : finding("none", "soleOwnerDiffers", { target })];
     }
     case "expropriation": {
-      const deadline = addCalendarMonths(item.registeredOn, 6);
-      if (check.filingLog === "verified" &&
-        check.qualifyingFilings.some((date) => date >= item.registeredOn && date <= deadline && date <= asOf)) {
-        return [finding("none", "timelyFiling", { date: deadline })];
+      const deadline = getFilingDeadline(item);
+      const timelyFiling = getFilingEvents(item, check).find(({ on }) => on < deadline.on && on <= asOf);
+      if (timelyFiling) {
+        return [finding("none", "timelyFiling", { event: timelyFiling })];
       }
-      if (asOf <= deadline) return [finding("none", "filingWindowOpen", { date: deadline })];
-      if (check.filingLog !== "verified" || !check.checkedThrough || check.checkedThrough < deadline) {
-        return [finding("review", "filingLogUnverified", { date: deadline })];
+      if (asOf < deadline.on) return [finding("none", "filingWindowOpen", { event: deadline })];
+      if (check.filingLog !== "verified" || !check.checkedThrough || check.checkedThrough < deadline.lastDay) {
+        return [finding("review", "filingLogUnverified", { event: deadline })];
       }
-      return [finding("cancellation", "noTimelyFiling", { date: deadline })];
+      return [finding("cancellation", "noTimelyFiling", { event: deadline })];
     }
   }
 }
