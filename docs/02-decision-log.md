@@ -1,8 +1,8 @@
-# RegistrAI Decision Log
+# registr Decision Log
 
 Decision history, reasoning, and status as of 8 December 2026
 
-This English version records the decisions from the original handover, when **RegistryAI** was the working name. See the [project brief](01-project-brief.md) for the legal and technical detail and [progress and next steps](03-progress-and-next-steps.md) for the work sequence recorded at the time.
+This English version records the decisions from the original handover. See the [project brief](01-project-brief.md) for the legal and technical detail and [progress and next steps](03-progress-and-next-steps.md) for the work sequence recorded at the time.
 
 The labels below preserve the original statuses. **User** (K) means the user expressly stated or approved the position. **Proposal** (A) means the assistant suggested or inferred it and express approval may still be pending. **Revised** (D) means the original approach was corrected or dropped. **Open** means unresolved or unverified. The decision IDs are for traceability.
 
@@ -13,7 +13,7 @@ The labels below preserve the original statuses. **User** (K) means the user exp
 | D01 | User | Treat Legal AI as a two-week career experiment from 8 to 21 December. The user agreed to the time limit. The purpose was to experience the work and reduce uncertainty about career fit. Finding a job within two weeks was never guaranteed. |
 | D02 | Proposal | Build on 8–11 December, prepare portfolio materials and applications on 12–14 December, contact the market on 15–20 December, and evaluate the experiment on 21 December. Use existing credentials and defer new certifications and expensive training. Send ready applications and continue applications for lawyer roles. The user accepted the overall experiment. The individual scheduling details had yet to receive separate approval. |
 | D03 | User / Proposal | The user proposed the thesis problem of *ex officio* cancellation. A generic contract summariser was considered. The assistant proposed a tool that draws on the user's subject-matter expertise and uses a specialised problem to demonstrate transferable skills. |
-| D04 | Proposal | RegistryAI was the working name. The assistant proposed an English interface, demo, and project documentation. The intended deliverable was a small, reliable prototype for the portfolio. Learning Python was optional at the start. Claude was suggested for the initial prototype. The choice of tool and implementation were still open. |
+| D04 | Proposal | The assistant proposed an English interface, demo, and project documentation. The intended deliverable was a small, reliable prototype for the portfolio. Learning Python was optional at the start. Claude was suggested for the initial prototype. The choice of tool and implementation were still open. |
 | D05 | User | Fees and general authority for *ex officio* cancellation fall outside the direct scope of the prototype. The thesis proposes separate solutions whose details were not shared. The system identifies loss of legal effect and leaves the cancellation action to the registrar. |
 | D06 | Proposal / Revised | The initial proposal considered solutions under the law in force (*de lege lata*) and proposed changes to the law (*de lege ferenda*) separately. Fees and general authority for cancellation were then taken out of scope. The user later included specific statutes providing for *ex officio* cancellation. The general authority analysis remained outside scope. |
 

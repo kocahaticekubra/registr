@@ -4,7 +4,7 @@ import "@fontsource-variable/newsreader";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RegistrAI · Land registry review",
+  title: "registr · Land registry review",
   description: "An English and Turkish legal engineering demo for evidence-led land registry review.",
 };
 

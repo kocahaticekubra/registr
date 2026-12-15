@@ -218,8 +218,8 @@ export function Workbench() {
     <a href="#main" className="skip-link">{tr ? "İçeriğe geç" : "Skip to content"}</a>
     <header className="topbar">
       <div className="topbar-inner">
-        <button className="brand" type="button" onClick={() => setView("workbench")} aria-label="RegistrAI">
-          <span className="brand-mark"><Mark size={22} /></span><span>Registr<span className="brand-ai">AI</span></span>
+        <button className="brand" type="button" onClick={() => setView("workbench")} aria-label="registr">
+          <span className="brand-mark"><Mark size={22} /></span><span>registr</span>
         </button>
         <nav aria-label={tr ? "Gezinme" : "Main navigation"} className="main-nav">
           <button type="button" aria-current={view === "workbench" ? "page" : undefined} onClick={() => setView("workbench")}>
@@ -302,7 +302,7 @@ export function Workbench() {
         </div>
       </> : <Evaluation language={language} openCase={openCase} />}
     </main>
-    <footer className="footer"><span><Mark size={16} />RegistrAI</span>
+    <footer className="footer"><span><Mark size={16} />registr</span>
       <p>{tr ? "Kurgusal kayıtlarla karar desteği. Sicil işlemi yetkili memura aittir."
         : "Decision support with synthetic records. The authorised registrar makes any registry decision."}</p>
     </footer>

@@ -44,7 +44,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
   color: #f6f7ef; font-weight: 750; font-size: 21px; letter-spacing: -.055em; white-space: nowrap;
 }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; background: #bde1bc; color: #244332; }
-.brand-ai { color: #bddebd; }
 .main-nav { display: flex; align-self: stretch; gap: 5px; }
 .main-nav button {
   border: 0; border-bottom: 2px solid transparent; background: transparent; color: #bdcdbf; white-space: nowrap;

@@ -1,8 +1,8 @@
-# RegistrAI Progress and Next Steps
+# registr Progress and Next Steps
 
 Project handover and priorities as of 8 December 2026
 
-This English version preserves the original handover from the design stage, when **RegistryAI** was the working name. See the [project README](../README.md) for the current prototype.
+This English version preserves the original handover from the design stage. See the [project README](../README.md) for the current prototype.
 
 ## 1. Where the work paused
 

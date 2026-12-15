@@ -1,8 +1,8 @@
-# RegistrAI Project Brief
+# registr Project Brief
 
 Legal and technical design as of 8 December 2026
 
-This is the English version of the original project brief. The working name at the time was **RegistryAI**. For the current prototype and its implemented scope, see the [project README](../README.md).
+This is the English version of the original project brief. For the current prototype and its implemented scope, see the [project README](../README.md).
 
 ## 1. Purpose and context
 

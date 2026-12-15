@@ -1,6 +1,8 @@
-# RegistrAI
+# registr
 
-RegistrAI is a bilingual legal engineering prototype based on a private law PhD thesis on cancellation of land registry entries in Turkey. It screens fictional registry entries as of a selected date, surfaces the source documents behind each finding, and leaves any registry action to the authorised registrar.
+**registr** is a bilingual legal engineering prototype based on a private law PhD thesis on cancellation of land registry entries in Turkey. It screens fictional registry entries as of a selected date, surfaces the source documents behind each finding, and leaves any registry action to the authorised registrar.
+
+[Open the live demo](https://registr-demo.vercel.app)
 
 ## Run locally
 
@@ -42,7 +44,7 @@ The four checks, statutory provisions and fixture reference answers live in `lib
 
 The model classifies document wording and supplies an exact Turkish quote. It receives only the synthetic source text and the extraction instructions. The rules engine computes alerts independently from the verified facts in the fixtures. The scores are descriptive of this small reference set.
 
-The demo uses a recording of Qwen3-4B-Instruct-2507 Q4_K_M via llama.cpp. The **Evaluation** page reports classification and exact-quotation scores for the recorded results that match the source documents. [Qwen model card](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [GGUF used for this run](https://huggingface.co/fzhnk/qwen3-4b-instruct-2507-gguf) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
+The **Evaluation** page displays results recorded offline with Qwen3-4B-Instruct-2507 Q4_K_M via llama.cpp. In the live demo, the browser computes registry alerts with the rules engine and uses the saved model output to compute classification and exact-quotation scores. [Qwen model card](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [GGUF used for this run](https://huggingface.co/fzhnk/qwen3-4b-instruct-2507-gguf) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
 
 ```sh
 llama-server --model /path/to/qwen3-4b-instruct-2507-q4_K_M.gguf --alias qwen3-4b-instruct-2507-q4 \
@@ -51,4 +53,4 @@ llama-server --model /path/to/qwen3-4b-instruct-2507-q4_K_M.gguf --alias qwen3-4
 pnpm evaluate:ai
 ```
 
-Set `REGISTRAI_AI_BASE_URL`, `REGISTRAI_AI_MODEL` and optionally `REGISTRAI_AI_API_KEY` for a compatible endpoint. The script replaces `data/document-review.json` after all four outputs validate against the response schema. The static UI verifies quotations against the original text and reports mismatches in the evaluation.
+Set `REGISTR_EVAL_BASE_URL`, `REGISTR_EVAL_MODEL` and optionally `REGISTR_EVAL_API_KEY` for a compatible endpoint. The script replaces `data/document-review.json` after all four outputs validate against the response schema. The static UI verifies quotations against the original text and reports mismatches in the evaluation.

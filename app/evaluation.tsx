@@ -80,8 +80,8 @@ export function Evaluation({ language, openCase }: { language: Language; openCas
         </tr>)}</tbody>
       </table></div>}
       <p className="evaluation-note">{tr
-        ? "Sonuçlar bu vaka setine aittir. Model çıkarımı, memurun belge incelemesine destek verir. Sicil bildirimleri denetlenebilir kurallardan üretilir."
-        : "Scores apply to this fixture set. Model extraction supports evidence review. Traceable rules generate the registry alerts."}</p>
+        ? "Bu demo, daha önce çalıştırılmış modelin sonuçlarını gösterir. Sicil bildirimleri denetlenebilir kurallardan üretilir."
+        : "This demo displays results from a previous model run. Traceable rules generate the registry alerts."}</p>
     </section>
   </div>;
 }
