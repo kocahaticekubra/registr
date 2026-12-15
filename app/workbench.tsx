@@ -4,7 +4,7 @@ import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight,
   ClipboardCheck, FileText, Globe2, LayoutList, ListFilter, ScanLine, Search,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { cases } from "../lib/cases";
 import { eventLabels, findingSummary, formatDate, outcomes } from "../lib/copy";
 import { classifications, documentRun, getRecordedResult, reviewTasks } from "../lib/document-review";
@@ -173,11 +173,20 @@ export function Workbench() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(cases[0].id);
+  const mainRef = useRef<HTMLElement>(null);
+  const previousView = useRef(view);
   const tr = language === "tr";
 
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  useEffect(() => {
+    if (previousView.current === view) return;
+    previousView.current = view;
+    window.scrollTo(0, 0);
+    mainRef.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [view]);
 
   const entries = cases.map((item) => {
     const findings = evaluateCase(item, date);
@@ -225,9 +234,6 @@ export function Workbench() {
           <button type="button" aria-current={view === "workbench" ? "page" : undefined} onClick={() => setView("workbench")}>
             <LayoutList size={16} aria-hidden />{tr ? "İnceleme" : "Workbench"}
           </button>
-          <button type="button" aria-current={view === "evaluation" ? "page" : undefined} onClick={() => setView("evaluation")}>
-            <ClipboardCheck size={16} aria-hidden />{tr ? "Değerlendirme" : "Evaluation"}
-          </button>
         </nav>
         <div className="language" role="group" aria-label={tr ? "Dil" : "Language"}>
           <Globe2 size={15} aria-hidden />
@@ -236,12 +242,12 @@ export function Workbench() {
         </div>
       </div>
     </header>
-    <main className="main" id="main">
+    <main className="main" id="main" ref={mainRef}>
       {view === "workbench" ? <>
         <div className="hero">
           <div>
             <p className="eyebrow"><span />{tr ? "Türkiye · Kurgusal sicil" : "Turkey · Simulated registry"}</p>
-            <h1>{tr ? "Tapu sicili incelemesi" : "Land registry review"}</h1>
+            <h1 tabIndex={-1}>{tr ? "Tapu sicili incelemesi" : "Land registry review"}</h1>
             <p className="hero-description">{tr ? "Hukuki değerini yitirmiş olabilecek kayıtları tara ve dayanaklarını incele."
               : "Screen registry entries for potential loss of legal effect and inspect the evidence behind each finding."}</p>
           </div>
@@ -305,6 +311,13 @@ export function Workbench() {
     <footer className="footer"><span><Mark size={16} />registr</span>
       <p>{tr ? "Kurgusal kayıtlarla karar desteği. Sicil işlemi yetkili memura aittir."
         : "Decision support with synthetic records. The authorised registrar makes any registry decision."}</p>
+      {view === "workbench"
+        ? <button className="footer-button" type="button" onClick={() => setView("evaluation")}>
+            {tr ? "Nasıl test edildi?" : "How it was tested"}
+          </button>
+        : <button className="footer-button" type="button" onClick={() => setView("workbench")}>
+            {tr ? "İncelemeye dön" : "Back to workbench"}
+          </button>}
     </footer>
   </div>;
 }

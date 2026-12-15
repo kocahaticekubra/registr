@@ -29,7 +29,7 @@ export function Evaluation({ language, openCase }: { language: Language; openCas
   return <div className="evaluation">
     <div className="hero">
       <div><p className="eyebrow"><span />{tr ? "Kurgusal vaka seti" : "Synthetic benchmark"}</p>
-        <h1>{tr ? "Sistem değerlendirmesi" : "System evaluation"}</h1>
+        <h1 tabIndex={-1}>{tr ? "Sistem değerlendirmesi" : "System evaluation"}</h1>
         <p className="hero-description">{tr
           ? "Sicil kurallarının sonuçlarını ve modelin belge çıkarımlarını referans cevaplarla karşılaştır."
           : "Compare registry rule findings and model evidence extraction against reference answers."}</p>

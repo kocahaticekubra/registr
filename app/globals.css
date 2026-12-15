@@ -233,6 +233,12 @@ thead { background: #f7f8f2; color: var(--muted); }
 
 .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 15px; color: var(--muted); font-size: 11px; }
 .footer > span { display: flex; align-items: center; gap: 6px; color: var(--green); font-weight: 750; }
+.footer-button {
+  flex-shrink: 0; min-height: 32px; padding: 4px 9px;
+  border: 1px solid var(--border); border-radius: 5px; background: transparent;
+  color: var(--muted); font-size: 11px; font-weight: 650;
+}
+.footer-button:hover { color: var(--ink); text-decoration: underline; }
 
 @media (max-width: 1070px) {
   .topbar-inner, .main, .footer { padding-inline: 26px; }

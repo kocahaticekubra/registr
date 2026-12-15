@@ -29,7 +29,7 @@ The production build writes a static site to `out/`. That site includes the regi
 2. Open **RA-04**. The death of Alice Taylor, the sole holder of the usufruct, produces a cancellation alert.
 3. Open **RA-10** and **RA-11**. One file has a complete filing log confirming that the required filing is absent. The other records that the filing log was unavailable.
 4. Select **RA-05**, set the review date to **12 March 2025** and run the review. The expiry is scheduled for the following day. Set the date to **13 March 2025** and run the review to see the event trigger a cancellation alert.
-5. Open **Evaluation** to inspect expected and actual outcomes, including the name associated with each individual alert. The model evaluation reports a document classification score and an exact source-quotation score.
+5. Select **How it was tested** in the footer to inspect expected and actual outcomes, including the name associated with each individual alert. The model evaluation reports a document classification score and an exact source-quotation score.
 
 ## Legal scope
 
@@ -44,7 +44,7 @@ The four checks, statutory provisions and fixture reference answers live in `lib
 
 The model classifies document wording and supplies an exact Turkish quote. It receives only the synthetic source text and the extraction instructions. The rules engine computes alerts independently from the verified facts in the fixtures. The scores are descriptive of this small reference set.
 
-The **Evaluation** page displays results recorded offline with Qwen3-4B-Instruct-2507 Q4_K_M via llama.cpp. In the live demo, the browser computes registry alerts with the rules engine and uses the saved model output to compute classification and exact-quotation scores. [Qwen model card](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [GGUF used for this run](https://huggingface.co/fzhnk/qwen3-4b-instruct-2507-gguf) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
+The **System evaluation** page displays results recorded offline with Qwen3-4B-Instruct-2507 Q4_K_M via llama.cpp. In the live demo, the browser computes registry alerts with the rules engine and uses the saved model output to compute classification and exact-quotation scores. [Qwen model card](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [GGUF used for this run](https://huggingface.co/fzhnk/qwen3-4b-instruct-2507-gguf) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
 
 ```sh
 llama-server --model /path/to/qwen3-4b-instruct-2507-q4_K_M.gguf --alias qwen3-4b-instruct-2507-q4 \
