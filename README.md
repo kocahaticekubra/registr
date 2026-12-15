@@ -2,7 +2,7 @@
 
 **registr** is a bilingual legal engineering prototype based on a private law PhD thesis on cancellation of land registry entries in Turkey. It screens fictional registry entries as of a selected date, surfaces the source documents behind each finding, and leaves any registry action to the authorised registrar.
 
-[Open the live demo](https://registr-demo.vercel.app)
+[Open the live demo](https://registr-tr.vercel.app)
 
 ## Run locally
 
